@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Hand Particle Magic</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- MediaPipe Hands -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      background: #020617;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    h1 { color: #38bdf8; margin: 10px; }
+
+    .controls {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(2,6,23,0.8);
+      padding: 10px;
+      border-radius: 12px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    button {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    canvas { position: absolute; top: 0; left: 0; }
+    video { display: none; }
+
+    footer {
+      position: fixed;
+      bottom: 8px;
+      width: 100%;
+      opacity: 0.6;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🤖 AI Hand Particle Magic</h1>
+
+<div class="controls">
+  <button onclick="mode='heart'">❤️ Heart</button>
+  <button onclick="mode='star'">⭐ Star</button>
+  <button onclick="mode='circle'">⭕ Circle</button>
+  <button onclick="mode='name'">🔤 Name</button>
+  <button onclick="toggleTrail()">✨ Trail</button>
+</div>
+
+<video id="video" autoplay></video>
+<canvas id="canvas"></canvas>
+
+<footer>School Project • Hand Tracking AI + Generative Art</footer>
+
+<script>
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  let mode = 'heart';
+  let trail = false;
+  const particles = [];
+
+  function addParticle(x, y, vx, vy, life = 80) {
+    particles.push({ x, y, vx, vy, life });
+  }
+
+  function heart(x, y) {
+    for (let i = 0; i < 80; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 10 * (1 - Math.sin(a));
+      addParticle(x, y, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5);
+    }
+  }
+
+  function star(x, y) {
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const r = i % 2 === 0 ? 14 : 6;
+      addParticle(x, y, Math.cos(a) * r, Math.sin(a) * r);
+    }
+  }
+
+  function circle(x, y) {
+    for (let i = 0; i < 50; i++) {
+      const a = (i / 50) * Math.PI * 2;
+      addParticle(x, y, Math.cos(a) * 8, Math.sin(a) * 8);
+    }
+  }
+
+  function nameText(x, y) {
+    const text = 'AI';
+    ctx.font = '30px Arial';
+    ctx.fillStyle = 'white';
+    ctx.fillText(text, x, y);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life--;
+      ctx.fillStyle = `rgba(255,105,180,${p.life / 80})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  draw();
+
+  function toggleTrail() { trail = !trail; }
+
+  const hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+
+  hands.setOptions({ maxNumHands: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.7 });
+
+  hands.onResults(results => {
+    if (!results.multiHandLandmarks.length) return;
+    const index = results.multiHandLandmarks[0][8];
+    const x = index.x * canvas.width;
+    const y = index.y * canvas.height;
+
+    if (trail) addParticle(x, y, Math.random() - 0.5, Math.random() - 0.5, 40);
+
+    if (Math.random() < 0.05) {
+      if (mode === 'heart') heart(x, y);
+      if (mode === 'star') star(x, y);
+      if (mode === 'circle') circle(x, y);
+      if (mode === 'name') nameText(x, y);
+    }
+  });
+
+  const camera = new Camera(video, {
+    onFrame: async () => await hands.send({ image: video }),
+    width: 640,
+    height: 480
+  });
+
+  camera.start();
+</script>
+
+</body>
+</html>
+
+
